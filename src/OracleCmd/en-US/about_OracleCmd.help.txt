@@ -1,0 +1,162 @@
+TOPIC
+    about_OracleCmd
+
+SHORT DESCRIPTION
+    A tiny module that runs a single SQL statement against an Oracle
+    database, in the spirit of Invoke-Sqlcmd.
+
+LONG DESCRIPTION
+    OracleCmd covers one job: open a connection, run one statement, return
+    the results, and close the connection. It is not a full Oracle toolkit.
+    For schema management, bulk loading, transactions, or anything beyond
+    small ad-hoc commands, use a dedicated tool such as SQL*Plus, SQLcl, or
+    ODP.NET directly.
+
+    The module exports two commands:
+
+        Install-OracleCmdDriver   Downloads and installs the Oracle driver.
+        Invoke-OracleCmd          Runs one SQL statement.
+
+REQUIREMENTS
+    - PowerShell 7.4 or later (the Oracle driver targets .NET 8).
+    - Network access to your Oracle listener.
+    - Internet access to nuget.org the first time the Oracle driver is
+      installed.
+
+RUNNING A STATEMENT
+    Invoke-OracleCmd builds a connection string from its parameters, runs
+    the statement in -Query, and writes the results to the pipeline.
+
+        Invoke-OracleCmd -HostName 'db.example.com' -Port 1521 `
+                         -ServiceName 'orcl.example.com' `
+                         -Username 'app_user' -Password $pw `
+                         -Query 'SELECT employee_id FROM hr.employees'
+
+    Parameters:
+
+        -HostName      Required. Database host name or IP address.
+        -Port          Optional. Listener port. Defaults to 1521.
+        -ServiceName   Required. Oracle service name.
+        -Username      Required. Database user.
+        -Password      Required. Database password, as plain text.
+        -Query         Required. The SQL statement to run.
+
+    The connection string is built as:
+
+        Data Source=(DESCRIPTION=(ADDRESS=(PROTOCOL=TCP)(HOST=<HostName>)
+        (PORT=<Port>))(CONNECT_DATA=(SERVICE_NAME=<ServiceName>)));
+        User Id=<Username>;Password=<Password>;
+
+OUTPUT
+    Queries return one object per row. Column names become property names,
+    and database NULL values become $null. Zero rows return nothing.
+
+        $rows = @(Invoke-OracleCmd @connection -Query 'SELECT id FROM orders')
+
+    Statements that return no columns, such as INSERT, UPDATE, and DELETE,
+    return one object with a RecordsAffected property:
+
+        Invoke-OracleCmd @connection -Query "DELETE FROM orders WHERE id = 42"
+
+        RecordsAffected
+        ---------------
+                      1
+
+    DDL statements (CREATE, ALTER, DROP) usually report 0 or -1, because
+    Oracle does not count rows for them.
+
+QUOTING TIPS
+    - Prefer single quotes in PowerShell, so a $ in a password or query is
+      not expanded.
+    - Double an embedded single quote: 'O''Brien'.
+    - Use a single-quoted here-string for multi-line SQL:
+
+          $sql = @'
+          SELECT id, status
+          FROM orders
+          WHERE created_at > SYSDATE - 1
+          '@
+
+    - Do not end plain SQL with a semicolon, because Oracle rejects it with
+      ORA-00911. PL/SQL blocks are the exception and keep their closing END;.
+
+BEHAVIOR YOU SHOULD KNOW
+    Auto-commit is on.
+        ODP.NET commits each statement automatically when no transaction is
+        open. OracleCmd never opens a transaction, so every INSERT, UPDATE,
+        DELETE, or DDL statement is committed as soon as it runs. There is
+        no rollback.
+
+    One statement per call.
+        Each call opens a connection, runs the statement, and closes the
+        connection. ODP.NET connection pooling is left at its default, so
+        repeated calls reuse pooled connections.
+
+    No bind parameters.
+        The statement is sent exactly as written. Never build -Query by
+        concatenating untrusted input, because that allows SQL injection.
+
+ORACLE DRIVER
+    OracleCmd uses the Oracle Data Provider for .NET Core
+    (Oracle.ManagedDataAccess.Core), published by Oracle on nuget.org. The
+    driver is not bundled with this module. It is downloaded on demand
+    (pinned version 23.26.401) and stored per user in:
+
+        Windows  %LOCALAPPDATA%\OracleCmd\Oracle.ManagedDataAccess.Core\23.26.401\
+        Linux    ~/.local/share/OracleCmd/Oracle.ManagedDataAccess.Core/23.26.401/
+        macOS    ~/Library/Application Support/OracleCmd/Oracle.ManagedDataAccess.Core/23.26.401/
+
+    Install the driver explicitly:
+
+        Install-OracleCmdDriver
+
+    You are shown the package source and the Oracle license, and asked to
+    accept before anything is downloaded. For unattended installs, accept
+    the license up front:
+
+        Install-OracleCmdDriver -AcceptLicense
+
+    Use -Force to reinstall and -WhatIf to preview.
+
+    If you run Invoke-OracleCmd before the driver is installed, it asks
+    whether to install it now. If you decline, or the session is
+    non-interactive, it stops with a message asking you to run
+    Install-OracleCmdDriver.
+
+LICENSING
+    Oracle.ManagedDataAccess.Core is owned by Oracle and licensed under the
+    Oracle Free Distribution, Hosting, and Use Terms and Conditions, unless
+    you received it under a separate Oracle license agreement. The full
+    license text ships in the NuGet package as LICENSE.txt, and
+    Install-OracleCmdDriver copies it next to the installed driver. By
+    installing the driver you agree to Oracle's terms.
+
+    OracleCmd's own MIT license covers only this module's source code, not
+    the Oracle driver.
+
+    OracleCmd is an independent project. It is not affiliated with,
+    endorsed by, or supported by Oracle Corporation. Oracle is a registered
+    trademark of Oracle and/or its affiliates.
+
+LIMITATIONS
+    - -Password is a plain string, like Invoke-Sqlcmd -Password, so it can
+      appear in shell history if typed inline. Keep it in a variable, for
+      example: $pw = Read-Host 'Oracle password'
+    - No transactions, savepoints, or rollback.
+    - No bind parameters, output parameters, or REF CURSOR handling.
+    - One statement per call. Scripts with multiple statements are not
+      split.
+    - Easy Connect, TNS aliases, wallets, and TLS are not exposed as
+      parameters.
+
+SEE ALSO
+    Invoke-OracleCmd
+    Install-OracleCmdDriver
+    https://www.nuget.org/packages/Oracle.ManagedDataAccess.Core
+    https://www.oracle.com/database/technologies/appdev/dotnet.html
+
+KEYWORDS
+    Oracle
+    ODP.NET
+    SQL
+    Invoke-Sqlcmd
