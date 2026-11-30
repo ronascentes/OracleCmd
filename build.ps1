@@ -72,18 +72,21 @@ function Invoke-Analyze {
 }
 
 function Invoke-Test {
-    Import-Module Pester -MinimumVersion 5.0 -ErrorAction Stop
+    & (Join-Path $PSHOME 'pwsh') -NoProfile -NonInteractive -Command {
+        param($Path)
 
-    $configuration = New-PesterConfiguration
-    $configuration.Run.Path = $testsPath
-    $configuration.Run.Exit = $false
-    $configuration.Run.PassThru = $true
-    $configuration.Output.Verbosity = 'Detailed'
+        Import-Module Pester -MinimumVersion 5.0 -ErrorAction Stop
 
-    $result = Invoke-Pester -Configuration $configuration
+        $configuration = New-PesterConfiguration
+        $configuration.Run.Path = $Path
+        $configuration.Run.Exit = $true
+        $configuration.Output.Verbosity = 'Detailed'
 
-    if ($result.FailedCount -gt 0) {
-        throw "$($result.FailedCount) test(s) failed."
+        Invoke-Pester -Configuration $configuration
+    } -args $testsPath
+
+    if ($LASTEXITCODE -ne 0) {
+        throw "Tests failed (exit code $LASTEXITCODE)."
     }
 }
 

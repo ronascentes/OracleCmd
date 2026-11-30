@@ -2,6 +2,7 @@
 
 BeforeAll {
     $script:moduleRoot = Join-Path $PSScriptRoot '..' 'src' 'OracleCmd'
+    Get-Module OracleCmd | Remove-Module -Force
     Import-Module (Join-Path $script:moduleRoot 'OracleCmd.psd1') -Force
 }
 
