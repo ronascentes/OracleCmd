@@ -144,7 +144,10 @@ Requires [Pester](https://pester.dev) 5 and [PSScriptAnalyzer](https://github.co
 ./build.ps1 -Task Test       # Pester tests only
 ./build.ps1 -Task Analyze    # PSScriptAnalyzer only
 ./build.ps1 -Task Clean      # Remove ./out
+./build.ps1 -Task Install    # Build, then copy to the CurrentUser module folder as OracleCmd/<version>
 ```
+
+`-Task Install` uses the same folder as `Install-Module -Scope CurrentUser` (`Documents\PowerShell\Modules` on Windows, `~/.local/share/powershell/Modules` on Linux and macOS). Pass `-ModulePath` to install elsewhere, and `-Force` to replace an installed copy of the same version.
 
 Publishing builds first, then publishes only `./out/OracleCmd`, which keeps tests and repository files out of the package:
 

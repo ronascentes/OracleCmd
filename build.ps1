@@ -12,6 +12,12 @@
     Install Runs Build, then copies ./out/OracleCmd to
             <ModulePath>/OracleCmd/<ModuleVersion>. Use -Force to replace an
             existing installation of the same version.
+
+.PARAMETER ModulePath
+    Install destination. Defaults to the PowerShell 7 CurrentUser module
+    folder, the same one Install-Module -Scope CurrentUser uses:
+    Documents\PowerShell\Modules on Windows and
+    ~/.local/share/powershell/Modules on Linux and macOS.
     Publish Runs Build, then publishes ./out/OracleCmd to the PowerShell
             Gallery using the NUGET_API_KEY environment variable.
 
@@ -29,13 +35,18 @@ param(
     [ValidateSet('Build', 'Test', 'Analyze', 'Clean', 'Install', 'Publish')]
     [string] $Task = 'Build',
 
-    [string] $ModulePath = (Join-Path $HOME 'PowerShell' 'Modules'),
+    [string] $ModulePath = $(
+        if ($IsWindows) { Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'PowerShell' 'Modules' }
+        else { Join-Path $HOME '.local' 'share' 'powershell' 'Modules' }
+    ),
 
     [switch] $Force
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+
+$WhatIfPreference = $false
 
 $moduleName = 'OracleCmd'
 $sourcePath = Join-Path $PSScriptRoot 'src' $moduleName
